@@ -1,0 +1,23 @@
+# Virtuelle Umgebungen
+.venv/
+venv/
+
+# Python-Cache
+__pycache__/
+*.py[cod]
+
+# PyInstaller
+build/
+dist/
+*.spec
+
+# Laufzeitdaten von Metis
+*.db
+*.db-journal
+exports/
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
