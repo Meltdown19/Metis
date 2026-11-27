@@ -1,0 +1,102 @@
+name: Build Metis
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Windows-Executable
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Abhängigkeiten installieren
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Smoke-Test (Quellcode)
+        timeout-minutes: 5
+        run: python main.py --smoke-test
+
+      - name: PyInstaller-Build
+        run: pyinstaller --noconfirm --onefile --windowed --name Metis main.py
+
+      - name: Smoke-Test (Executable)
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath "dist\Metis.exe" -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Smoke-Test der Metis.exe fehlgeschlagen (Exit-Code $($process.ExitCode))" }
+
+      - name: Artefakt umbenennen
+        shell: pwsh
+        run: Move-Item -Path dist\Metis.exe -Destination dist\Metis-windows.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Metis-windows.exe
+          path: dist/Metis-windows.exe
+          if-no-files-found: error
+
+  build-linux:
+    name: Linux-Binary
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Qt-Systembibliotheken installieren
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libdbus-1-3 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1
+
+      - name: Abhängigkeiten installieren
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Smoke-Test (Quellcode)
+        timeout-minutes: 5
+        run: python main.py --smoke-test
+
+      - name: PyInstaller-Build
+        run: pyinstaller --noconfirm --onefile --windowed --name Metis main.py
+
+      - name: Smoke-Test (Binary)
+        timeout-minutes: 5
+        run: ./dist/Metis --smoke-test
+
+      - name: Artefakt umbenennen
+        run: |
+          mv dist/Metis dist/Metis-linux
+          chmod +x dist/Metis-linux
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Metis-linux
+          path: dist/Metis-linux
+          if-no-files-found: error
